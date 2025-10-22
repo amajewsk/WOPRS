@@ -1,4 +1,4 @@
-function run_Image_Analysis(infilename, probetype, nChucks, threshold)
+function run_Image_Analysis(infilename, ncfilename, probetype, nChucks, threshold)
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% This is the lead function in the Image_Analysis processing step.
 %% 
@@ -65,11 +65,11 @@ for i = 1:filenums
    if (nChucks > 1)
         parfor i=1:nChucks  % iiith chuck will be processed
             outfilename = [filedir,'parPROC.',filename,num2str(i),'.cdf'];
-            Image_Analysis_core(infilename,outfilename, i, nEvery, probetype, threshold);  
+            Image_Analysis_core(infilename,ncfilename,outfilename, i, nEvery, probetype, threshold);  
         end
    else
        outfilename = [filedir,'PROC.',filename,'.cdf'];
-       Image_Analysis_core(infilename,outfilename, 1, nEvery, probetype, threshold);
+       Image_Analysis_core(infilename,ncfilename,outfilename, 1, nEvery, probetype, threshold);
    end
 
     if (nChucks > 1)

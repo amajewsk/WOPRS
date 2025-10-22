@@ -1,4 +1,4 @@
-function Image_Analysis_core(infile, outfile, n, nEvery, probename, threshold)
+function Image_Analysis_core(infile, ncfile, outfile, n, nEvery, probename, threshold)
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %% This function is the base function for the image processsing step of OAP 
 %% processing. This step utilizes parallel processing to speed up the 
@@ -31,11 +31,17 @@ handles.f = netcdf.open(infile,'nowrite');
 [~, handles.img_count] = netcdf.inqDim(handles.f,0); 
 warning off all
 
-%% Read the HK file
-hk_file = infile % string manipulation / file search
-handles.f = netcdf.open(hk_file)
-tas_hk = netcdf.getVar(handles.f,netcdf.inqVarID(handles.f,'tas'));
-time_hk = netcdf.getVar(handles.f,netcdf.inqVarID(handles.f,'time'));
+%% Read the NC file
+handles.nc = netcdf.open(ncfile,'nowrite');
+try
+    tas_nc = netcdf.getVar(handles.nc,netcdf.inqVarID(handles.nc,'tas'),'double');
+catch 
+    tas_nc = netcdf.getVar(handles.nc,netcdf.inqVarID(handles.nc,'TAS'),'double');
+end
+time_nc = netcdf.getVar(handles.nc,netcdf.inqVarID(handles.nc,'time'));
+
+netcdf.close(handles.nc);
+hhmmss_nc = sec2hhmmss(mod(double(time_nc),86400));
 
 
 %% Define the PROC file
@@ -48,6 +54,7 @@ wstart = 0;
 buffer_end = 1;
 last_H = -1;
 last_V = -1;
+last_hhmmss = hhmmss_nc(1) - 1;
 
 %% Begin the processing by reading in the variable information. 
 %% This is the start of our loop over every individual particle.
@@ -66,6 +73,7 @@ for i=((n-1)*nEvery+1):min(n*nEvery,handles.img_count)
         handles.tas         = netcdf.getVar(handles.f,netcdf.inqVarID(handles.f,'tas'),i-1,1);
     elseif probetype ==2 %SPEC
         handles.wkday       = netcdf.getVar(handles.f,netcdf.inqVarID(handles.f,'wkday'),i-1,1);
+        handles.tas         = netcdf.getVar(handles.f,netcdf.inqVarID(handles.f,'tas'),i-1,1);
     else %CIP
         handles.empty       = netcdf.getVar(handles.f,netcdf.inqVarID(handles.f,'empty'),i-1,1);
     end
@@ -181,7 +189,7 @@ for i=((n-1)*nEvery+1):min(n*nEvery,handles.img_count)
                 % Just to test if there is bad images, usually 0 area images
                 figsize = size(c);
                 if figsize(2)~=diodenum
-                    disp('Not equal to doide number');
+                    disp('Not equal to diode number');
                     return
                 end
                 
@@ -248,15 +256,17 @@ for i=((n-1)*nEvery+1):min(n*nEvery,handles.img_count)
                     part_slices = double(data(header_loc,6));% SPEC timing words arrive after the last particle slice, these have to be removed for accuracy
                     header_time = double(data(header_loc,7))*2^16+double(data(header_loc,8));
                     part_time = header_time-part_slices; % Particle arrival time in tas clock cycles
-                    
+                    hhmmss_record = double(handles.hour)*1d4+double(handles.minute)*1d2+double(handles.second);
                     % Fix time dilation/stretching from probe TAS
                     % disagreements w datasystem TAS
-                    if tas_hk(time_hk == header_time) > 0 %check if good tas data for particle (interp to nearest second)
-                        clockfactor = tas_ac/tas_hk;
-                        tas_kk = tas_hk(time_hk == header_time);
-                    else % set this particle's tas to 100 m/s bc no good tas_hk or tas_ac available 
-                        clockfactor = 1.% reset this for the case of sparse/missing tas data
-                        tas_kk = 100;
+                    nearest_nc = find(hhmmss_record == hhmmss_nc);
+                    if (handles.tas > 50 && handles.tas < 200) && (~isempty(nearest_nc) && tas_nc(nearest_nc) > 50 && tas_nc(nearest_nc) < 200)
+                        % Good probe and aircraft TAS
+                        clockfactor = tas_nc(nearest_nc)/handles.tas;
+                        tas_kk = handles.tas;
+                    else % No good probe or aircraft TAS
+                        clockfactor = 1.;% reset this for the case of sparse/missing tas data
+                        tas_kk = 100.;
                     end
 
                     part_micro(kk) = part_time;
@@ -264,7 +274,7 @@ for i=((n-1)*nEvery+1):min(n*nEvery,handles.img_count)
                     part_sec(kk)   = 0;
                     part_min(kk)   = 0;
                     part_hour(kk)  = 0;
-                    time_in_seconds(kk) = part_micro(kk)*(diodesize/(10^3)/(tas_hk*clockfactor)); % Convert from clock cycles to seconds by dividing through the along-track pixel resolution and TAS
+                    time_in_seconds(kk) = part_micro(kk)*(diodesize/(10^3)/(tas_kk*clockfactor)); % Convert from clock cycles to seconds since last roll of bitcounter by dividing through the along-track pixel resolution and TAS
 
                     %*************************************
                     % If the image is not the first image in the data set,
@@ -294,7 +304,6 @@ for i=((n-1)*nEvery+1):min(n*nEvery,handles.img_count)
                     if images.int_arrival(kk) < 0
                         images.int_arrival(kk) = images.int_arrival(kk) +  (2^32 - 1);
                     end
-        
                 %**************************************
                 elseif probetype==3 %CIP
                     %slice[127:120] 8-bit slice count

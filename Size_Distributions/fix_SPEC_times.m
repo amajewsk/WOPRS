@@ -85,7 +85,7 @@ function hhmmss_particle_new=fix_SPEC_times(infile,ncfile,diodesize,processflag)
             end
             adj = max([delta/tas_temp*(diodesize/(10^3)) 0]); %convert clocks to seconds (= clock_delta / TAS * mks_diode_resolution)
             cum_adj = cum_adj + adj;
-            if j == last_j && delta_buffer > 0
+            if j == last_j && delta_buffer >= 0
                 new_hhmmss = buffer_hhmmss_fine(i_recs(i));% last particle in buffer and buffer delta > 0
             else
                 new_hhmmss = sec2hhmmss(hhmmss2sec(hhmmss_particle_new(j+1))-adj);%max([(hhmmss_particle_new(j+1) - adj) buffer_hhmmss_fine(i_recs(i)-1)]);
@@ -150,9 +150,14 @@ function hhmmss_particle_new=fix_SPEC_times(infile,ncfile,diodesize,processflag)
         netcdf.putVar(f,v_ptime,hhmmss_particle_new);
         netcdf.putVar(f,v_ia,ia_clocks);
         v_global = netcdf.getConstant('NC_GLOBAL');
-        hist = netcdf.getAtt(f,v_global,'history');
-        netcdf.reDef(f);
-        netcdf.putAtt(f,v_global,'history',[hist,' ',char(datetime('now')),': particle times reconstructed']);
+        try 
+            hist = netcdf.getAtt(f,v_global,'history');
+            netcdf.reDef(f);
+            netcdf.putAtt(f,v_global,'history',[hist,'; ',char(datetime('now')),': particle times reconstructed']);
+        catch
+            netcdf.reDef(f);
+            netcdf.putAtt(f,v_global,'history',[char(datetime('now')),': particle times reconstructed']);
+        end
         netcdf.close(f);
     end
 end

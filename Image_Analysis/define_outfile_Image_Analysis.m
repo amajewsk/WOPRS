@@ -10,6 +10,9 @@ netcdf.putAtt(f, netcdf.getConstant('NC_GLOBAL'),'Diode size',diodesize);
 netcdf.putAtt(f, netcdf.getConstant('NC_GLOBAL'),'Number of diodes',diodenum);
 netcdf.putAtt(f, netcdf.getConstant('NC_GLOBAL'),'Arm distance',armdist);
 netcdf.putAtt(f, netcdf.getConstant('NC_GLOBAL'),'Wavelength',wavelength);
+repo = gitrepo;
+netcdf.putAtt(f, netcdf.getConstant('NC_GLOBAL'),'history',['Images processed ', ...
+    char(datetime('today')), ' by WOPRS commit ID ',char(extractBefore(repo.LastCommit.ID,8))]);
 
 varid.Date = netcdf.defVar(f,'Date','double',dimid.time);
 netcdf.putAtt(f, varid.Date,'long_name','Day, month, and year at the start of the flight');
