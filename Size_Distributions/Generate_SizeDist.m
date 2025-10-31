@@ -239,11 +239,11 @@ end
 
 % Normalize by bin width
 for i=1:num_diam_bins
-    size_dist(:,i) = accepted_counts(:,i) ./ (max_bin_diams(i) - min_bin_diams(i));
+    size_dist(:,i) = size_dist(:,i) ./ (max_bin_diams(i) - min_bin_diams(i));
     switch probename
         case '2DS'
-            size_dist_H(:,i) = accepted_counts_H(:,i) ./ (max_bin_diams(i) - min_bin_diams(i));
-            size_dist_V(:,i) = accepted_counts_V(:,i) ./ (max_bin_diams(i) - min_bin_diams(i));
+            size_dist_H(:,i) = size_dist_H(:,i) ./ (max_bin_diams(i) - min_bin_diams(i));
+            size_dist_V(:,i) = size_dist_V(:,i) ./ (max_bin_diams(i) - min_bin_diams(i));
     end
 end
         
